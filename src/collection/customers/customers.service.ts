@@ -962,7 +962,7 @@ export class CustomersService implements OnModuleInit {
     const invoices: any[] = await this.invoiceModel
       .find(filter)
       .select(
-        'code date customerId customerCode customerName customerPhone salespersonId salespersonCode salespersonName grandTotal totalAmount',
+        'code date createdAt customerId customerCode customerName customerPhone salespersonId salespersonCode salespersonName grandTotal totalAmount',
       )
       .sort({ date: 1, code: 1 })
       .lean();
@@ -977,7 +977,7 @@ export class CustomersService implements OnModuleInit {
           },
         })
         .select(
-          'code date customerId customerCode customerName customerPhone collectorId collectorCode collectorName amount',
+          'code date createdAt customerId customerCode customerName customerPhone collectorId collectorCode collectorName amount',
         )
         .sort({ date: 1, code: 1 })
         .lean(),
@@ -991,7 +991,7 @@ export class CustomersService implements OnModuleInit {
           },
         })
         .select(
-          'code date customerId customerCode customerName customerPhone createdBy returnAmount',
+          'code date createdAt customerId customerCode customerName customerPhone createdBy returnAmount',
         )
         .sort({ date: 1, code: 1 })
         .lean(),
@@ -1077,6 +1077,7 @@ export class CustomersService implements OnModuleInit {
           invoiceId: String(invoice._id),
           invoiceCode: invoice.code,
           invoiceDate: invoice.date,
+          documentCreatedAt: invoice.createdAt,
           amount: invoice.grandTotal ?? invoice.totalAmount ?? 0,
           customerId:
             tracking?.customerId || (customer?._id ? String(customer._id) : ''),
@@ -1150,6 +1151,7 @@ export class CustomersService implements OnModuleInit {
           invoiceId: '',
           invoiceCode: document.code,
           invoiceDate: document.date,
+          documentCreatedAt: document.createdAt,
           amount:
             documentType === 'DEBT_PAYMENT'
               ? Number(document.amount || 0)
@@ -1225,6 +1227,7 @@ export class CustomersService implements OnModuleInit {
           invoiceId: '',
           invoiceCode: draft.invoiceCode || '',
           invoiceDate: draft.date,
+          documentCreatedAt: draft.createdAt,
           amount: 0,
           customerCode: draft.customerCode || '',
           customerId: draft.customerId || '',
@@ -1248,12 +1251,22 @@ export class CustomersService implements OnModuleInit {
           historyCount: 0,
         };
       });
-    const data = [
-      ...invoiceData,
-      ...debtPaymentData,
-      ...customerReturnData,
-      ...draftData,
-    ].filter((item: any) =>
+    const documents = [...invoiceData, ...debtPaymentData, ...customerReturnData];
+    const creationTime = (item: (typeof documents)[number]) => {
+      if (item.documentCreatedAt) {
+        const time = new Date(item.documentCreatedAt).getTime();
+        if (Number.isFinite(time)) return time;
+      }
+      if (/^[a-f0-9]{24}$/i.test(item.id))
+        return parseInt(item.id.slice(0, 8), 16) * 1000;
+      return new Date(item.invoiceDate).getTime() || 0;
+    };
+    documents.sort(
+      (left, right) =>
+        creationTime(right) - creationTime(left) ||
+        right.id.localeCompare(left.id),
+    );
+    const data = [...documents, ...draftData.slice().reverse()].filter((item: any) =>
       !search
         ? true
         : [

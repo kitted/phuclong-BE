@@ -71,8 +71,18 @@ describe('daily invoice follow-up customer return dates', () => {
   it('filters and displays customer returns by business date, not createdAt', async () => {
     const service: any = Object.create(CustomersService.prototype);
     const returnDate = new Date('2026-10-06T02:00:00.000Z');
+    const returnCreatedAt = new Date('2026-10-07T02:00:00.000Z');
     service.invoiceModel = {
-      find: jest.fn().mockReturnValue(selectSortLean([])),
+      find: jest.fn().mockReturnValue(
+        selectSortLean([
+          {
+            _id: '507f191e810c19729de860eb',
+            code: 'HD-261006-000001',
+            date: new Date('2026-10-06T03:00:00.000Z'),
+            createdAt: new Date('2026-10-06T04:00:00.000Z'),
+          },
+        ]),
+      ),
     };
     service.debtPaymentModel = {
       find: jest.fn().mockReturnValue(selectSortLean([])),
@@ -84,7 +94,7 @@ describe('daily invoice follow-up customer return dates', () => {
             _id: '507f191e810c19729de860ea',
             code: 'HHT-261006-000001',
             date: returnDate,
-            createdAt: new Date('2026-10-07T02:00:00.000Z'),
+            createdAt: returnCreatedAt,
             customerName: 'Khách hàng A',
             returnAmount: 100000,
           },
@@ -107,11 +117,13 @@ describe('daily invoice follow-up customer return dates', () => {
       $lte: expect.any(Date),
     });
     expect(query).not.toHaveProperty('createdAt');
-    expect(result.data).toContainEqual(
+    expect(result.data[0]).toEqual(
       expect.objectContaining({
         documentType: 'CUSTOMER_RETURN',
         invoiceDate: returnDate,
+        documentCreatedAt: returnCreatedAt,
       }),
     );
+    expect(result.data[1].documentType).toBe('INVOICE');
   });
 });
